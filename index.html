@@ -79,6 +79,7 @@ h2{font-size:20px;margin:22px 0 10px}
 .lotb{min-height:52px;font-size:17px;font-weight:700;padding:0 22px;border:2px dashed var(--amb);background:var(--bg)}
 .act-lot{color:var(--amb);border:2px dashed var(--amb);background:var(--bg)}
 .tq{margin-top:4px}
+.exp{background:var(--card);border-radius:14px;padding:6px 18px 16px;margin-top:26px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px}.exp h2{margin:14px 0 4px}.exp p{margin:0}
 .lotd{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:17px}.lotd button{min-height:36px;font-size:14px}
 #who td:first-child,#who+thead th:first-child{white-space:nowrap;width:1%}
 .chk{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 6px}
@@ -128,6 +129,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
   <table class="lt"><thead><tr><th>委員會</th><th>當選</th></tr></thead><tbody id="byc"></tbody></table>
   <div class="hh"><h2>當選名單（依老師）</h2><button data-copy="t">複製</button><span class="note" id="msg-t"></span></div>
   <table class="lt"><thead><tr><th>老師</th><th>擔任委員會</th><th style="text-align:right;white-space:nowrap">計入</th></tr></thead><tbody id="who"></tbody></table>
+  <div class="exp"><div><h2>匯出留存</h2><p class="note">一個 Excel 檔，內含：最終結果、得票數、依老師。</p></div><div class="bar2"><button class="pri" id="expX">匯出 Excel</button><span class="note" id="expMsg"></span></div></div>
 </section>
 
 <style>
@@ -138,21 +140,20 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
 .quick input{flex:1}
 .log{font-size:14px;color:var(--red);min-height:22px}
 .info{font-size:14px;color:var(--mut);margin-top:4px}
-.tally{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:0 18px;margin-top:8px}
-.tl{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--line)}
-.tl b{flex:1;font-weight:500;display:flex;align-items:center;gap:8px}
-.tl b::after{content:"";flex:1;border-bottom:2px dotted var(--line)}
-.tl.z b{color:var(--mut)}
+.vhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:6px 0 12px}
+.vhead .info{margin:0;padding-left:1.2em;font-size:15px;color:var(--mut)}.vhead .info li{margin:2px 0}.vhead .info b{color:var(--ink)}
+.vhead button{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center}
+.tally{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:8px;margin-top:4px}
+.tl{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.tl b{flex:1;font-weight:700;font-size:17px}
+.tl.z{background:var(--bg)}.tl.z b{color:var(--mut);font-weight:500}
 .tl input{width:3.4em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;font-size:18px;padding:6px 2px;-moz-appearance:textfield}
 .tl input::-webkit-inner-spin-button{-webkit-appearance:none}
 .tl button{width:44px;padding:0;font-size:20px}
 </style>
 <section id="vote" hidden>
   <div class="cpick" id="cpick"></div>
-  <div class="info" id="vinfo"></div>
-  <form class="quick" id="qf"><input id="qin" list="tlist" placeholder="輸入姓名，可空格隔開多人" autocomplete="off"><button class="pri">加入</button><button type="button" id="undo" disabled>復原</button></form>
-  <datalist id="tlist"></datalist>
-  <div class="log" id="vlog"></div>
+  <div class="vhead"><ul class="info" id="vinfo"></ul><button type="button" id="undo" disabled aria-label="復原上一次" title="復原上一次"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button></div>
   <div class="tally" id="tally"></div>
 </section>
 
@@ -258,12 +259,24 @@ textarea{width:100%;min-height:110px}
   </div>
 </section>
 </div>
+<style>
+#dlg{border:0;border-radius:16px;padding:22px 22px 16px;max-width:min(420px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+#dlg::backdrop{background:rgba(0,0,0,.45)}
+#dlg h3{margin:0 0 8px;font-size:20px}
+#dlg p{margin:0 0 18px;color:var(--mut)}
+#dlg .bar2{justify-content:flex-end}
+#dlg .warnb{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+</style>
+<dialog id="dlg" aria-labelledby="dlgT"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="bar2"><button id="dlgN">取消</button><button id="dlgY" class="warnb"></button></div></dialog>
 
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='cmte-tally-v2';
+function ask(t,p,ok){const d=$('#dlg');$('#dlgT').textContent=t;$('#dlgP').textContent=p;$('#dlgY').textContent=ok;
+  return new Promise(res=>{const done=v=>{d.close();res(v)};$('#dlgY').onclick=()=>done(true);$('#dlgN').onclick=()=>done(false);d.oncancel=e=>{e.preventDefault();done(false)};
+    try{d.showModal()}catch(e){d.setAttribute('open','')}$('#dlgN').focus()})}
 const RANKS=['教授','副教授','助理教授','講師'],CAMPS=['交大','陽明'];
 const VALS={camp:CAMPS,rank:[...RANKS,'副教授以上'],adm:['是']};
 let S,cur,undo=[];
@@ -389,7 +402,7 @@ function renderRes(){
     const nrest=r.list.length-Math.min(show,r.list.length)+r.inel.length;
     const fails=r.checks.filter(k=>!k.ok),short=r.list.length&&r.el.size+r.pendSeats<r.N;
     const ck=(r.c.rules.length?`<details class="rd"${fails.length?' open':''}><summary>${fails.length?'條件未達成':`條件 ${r.c.rules.length} 項`}</summary><ul>${r.c.rules.map(x=>{const k=r.checks.find(k=>k.r===x);return`<li class="${k?(k.ok?'y':'n'):''}">${k?(k.ok?'✓':'✗'):'・'} ${esc(rlab(x))}${k?`（目前 ${k.k}）`:''}</li>`}).join('')}</ul></details>`:'')+(short?`<p class="warn">只選出 ${r.el.size}／${r.N} 名，候選人不足</p>`:'');
-    return`<div class="card${fails.length||short?' bad':r.pendSeats?' wait':''}"><h3><span class="cn">${esc(r.c.name)}</span><span>選 ${r.N} 名${r.c.ex.length?`＋當然 ${r.c.ex.length}`:''}${r.c.cap?'':'・不計上限'}</span></h3>${ck}${exRows}${head||'<p class="note">尚無票數</p>'}${nrest?`<details class="more"><summary aria-label="展開其餘 ${nrest} 人"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary><div>${rest}</div></details>`:''}</div>`;
+    return`<div class="card${fails.length||short?' bad':r.pendSeats?' wait':''}"><h3><span class="cn">${esc(r.c.name)}</span><span>選 ${r.N} 名${r.c.ex.length?`＋當然 ${r.c.ex.length}`:''}</span></h3>${ck}${exRows}${head||'<p class="note">尚無票數</p>'}${nrest?`<details class="more"><summary aria-label="展開其餘 ${nrest} 人"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary><div>${rest}</div></details>`:''}</div>`;
   }).join('')||'<p class="note">請先到「規則」新增委員會</p>';
   const exBy={};S.committees.forEach(c=>c.ex.forEach(n=>(exBy[n]=exBy[n]||[]).push(c)));
   const ts=S.teachers.map(t=>t.n).filter(n=>by[n]||exBy[n]);
@@ -402,11 +415,10 @@ function renderVote(){
   if(!S.committees.find(c=>c.id===cur))cur=S.committees[0]?.id;
   const c=S.committees.find(x=>x.id===cur);
   $('#cpick').innerHTML=S.committees.map(c=>`<button data-id="${c.id}" aria-pressed="${c.id===cur}">${esc(c.name)}</button>`).join('');
-  if(!c){$('#tally').innerHTML='<p class="note">請先到「規則」新增委員會</p>';$('#vinfo').textContent='';return}
+  if(!c){$('#tally').innerHTML='<p class="note">請先到「規則」新增委員會</p>';$('#vinfo').innerHTML='';return}
   const ok=S.teachers.filter(t=>elig(c,t.n)).map(t=>t.n);
-  $('#tlist').innerHTML=ok.map(t=>`<option value="${esc(t)}">`).join('');
   const no=S.teachers.filter(t=>!c.ex.includes(t.n)&&!elig(c,t.n)).map(t=>t.n);
-  $('#vinfo').innerHTML=`選 ${seatsOf(c)} 名${c.ex.length?`｜當然：${c.ex.map(esc).join('、')}`:''}${no.length?`｜不具資格：${no.map(esc).join('、')}`:''}`;
+  $('#vinfo').innerHTML=`<li>選出 <b>${seatsOf(c)}</b> 名</li>${c.ex.length?`<li>當然委員：${c.ex.map(esc).join('、')}</li>`:''}${no.length?`<li>不具資格：${no.map(esc).join('、')}</li>`:''}`;
   const v=S.votes[cur]||{};
   $('#tally').innerHTML=ok.map(t=>`<div class="tl${v[t]?'':' z'}"><b>${esc(t)}</b><button data-d="-1" data-t="${esc(t)}" aria-label="${esc(t)} 減一票">−</button><input type="number" min="0" inputmode="numeric" value="${v[t]||0}" data-t="${esc(t)}" aria-label="${esc(t)} 票數"><button data-d="1" data-t="${esc(t)}" aria-label="${esc(t)} 加一票">＋</button></div>`).join('');
   $('#undo').disabled=!undo.length;
@@ -456,14 +468,9 @@ function go(t){document.querySelectorAll('nav button').forEach(b=>b.setAttribute
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.tab)};
 
 $('#conf').onclick=$('#cards').onclick=e=>{const z=e.target.closest('button[data-lotclr]');if(z){delete S.lots[z.dataset.lotclr];save();return render()}const l=e.target.closest('button[data-lot]');if(l)return toggleLot(l.dataset.lot,l.dataset.c);const b=e.target.closest('button[data-t]');if(b)toggleDec(b.dataset.t,b.dataset.c)};
-$('#cpick').onclick=e=>{const b=e.target.closest('button');if(b){cur=b.dataset.id;$('#vlog').textContent='';renderVote()}};
+$('#cpick').onclick=e=>{const b=e.target.closest('button');if(b){cur=b.dataset.id;renderVote()}};
 $('#tally').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;addVote(cur,b.dataset.t,d);if(d>0)undo.push({c:cur,ts:[b.dataset.t]});changed()};
 $('#tally').onchange=e=>{const i=e.target.closest('input[data-t]');if(i){setVote(cur,i.dataset.t,+i.value);changed()}};
-$('#qf').onsubmit=e=>{e.preventDefault();const c=S.committees.find(x=>x.id===cur);if(!c)return;
-  const ts=$('#qin').value.split(/[\s,，、]+/).filter(Boolean),ok=[],err=[];
-  ts.forEach(t=>{if(!S.teachers.some(x=>x.n===t))err.push(t+' 不在名單');else if(c.ex.includes(t))err.push(t+' 是當然委員');else if(!elig(c,t))err.push(t+' 不具資格');else ok.push(t)});
-  ok.forEach(t=>addVote(cur,t,1));if(ok.length)undo.push({c:cur,ts:ok});
-  $('#qin').value=err.length?err.map(x=>x.split(' ')[0]).join(' '):'';changed();$('#vlog').textContent=err.join('；');$('#qin').focus()};
 $('#undo').onclick=()=>{const u=undo.pop();if(u){u.ts.forEach(t=>addVote(u.c,t,-1));changed()}};
 
 $('#max').onchange=e=>{S.max=Math.max(1,+e.target.value||3);changed()};
@@ -475,40 +482,55 @@ $('#rlist').onchange=e=>{const c=rc(e);if(!c)return;const f=e.target.dataset.f,r
   if(f==='addex'&&e.target.value){c.ex.push(e.target.value)}
   if(rr){const r=c.rules[+e.target.closest('.cond').dataset.i];if(rr==='n')r.n=Math.max(0,+e.target.value||0);else{r[rr]=e.target.value;if(rr==='a')r.v=r.a==='name'?(S.teachers[0]?.n||''):VALS[r.a][0]}}
   changed()};
-let delArm=null;
 $('#rlist').onclick=e=>{const c=rc(e);if(!c)return;const b=e.target.closest('button');if(!b)return;
   if(b.dataset.rmex){c.ex=c.ex.filter(n=>n!==b.dataset.rmex);return changed()}
   if(b.dataset.addr){c.rules.push({k:'min',a:'camp',v:'陽明',n:1});return changed()}
   if(b.dataset.rmr!=null){c.rules.splice(+b.dataset.rmr,1);return changed()}
-  if(b.dataset.del){if(delArm!==c.id){delArm=c.id;b.textContent='刪?';b.classList.add('danger');return}
-    S.committees=S.committees.filter(x=>x!==c);delete S.votes[c.id];delete S.lots[c.id];S.declined=S.declined.filter(d=>d.c!==c.id);delArm=null;changed()}};
-let rsArm=false;
-$('#reset115').onclick=e=>{if(!rsArm){rsArm=true;e.target.textContent='再按一次確認回復';return}
+  if(b.dataset.del)ask('刪除委員會？',`「${c.name}」和它的票數都會被刪除。`,'刪除').then(y=>{if(!y)return;
+    S.committees=S.committees.filter(x=>x!==c);delete S.votes[c.id];delete S.lots[c.id];S.declined=S.declined.filter(d=>d.c!==c.id);changed()})};
+$('#reset115').onclick=async()=>{if(!await ask('回復 115 年設定？','各委員會的名額、當然委員、條件會恢復成 115 年的設定。名單和票數不會變。','回復'))return;
   const s=sample();S.max=s.max;S.committees=s.committees;const ids=new Set(s.committees.map(c=>c.id));
   S.declined=S.declined.filter(d=>ids.has(d.c));Object.keys(S.lots).forEach(k=>{if(!ids.has(k))delete S.lots[k]});
-  rsArm=false;e.target.textContent='回復 115 年設定';changed()};
+  changed()};
 $('#addC').onclick=()=>{const id='c'+Date.now().toString(36);S.committees.push({id,name:'新委員會',total:3,incl:true,inclEx:false,cap:true,ex:[],rules:[]});cur=id;changed();const ins=document.querySelectorAll('#rlist .rh input');ins[ins.length-1]?.select()};
 
 function rename(a,b){S.committees.forEach(c=>{c.ex=c.ex.map(n=>n===a?b:n);const v=S.votes[c.id];if(v&&a in v){v[b]=(v[b]||0)+v[a];delete v[a]}if(S.lots[c.id])S.lots[c.id]=S.lots[c.id].map(n=>n===a?b:n)});S.declined.forEach(d=>{if(d.t===a)d.t=b})}
 $('#tbody').onchange=e=>{const tr=e.target.closest('tr');if(!tr)return;const t=S.teachers[+tr.dataset.i],f=e.target.dataset.f;
   if(f==='n'){const nn=e.target.value.trim();if(nn&&nn!==t.n&&!S.teachers.some(x=>x.n===nn)){rename(t.n,nn);t.n=nn}}
   else if(f==='adm')t.adm=e.target.checked;else t[f]=e.target.value;changed()};
-let delT=null;
 $('#tbody').onclick=e=>{const b=e.target.closest('button[data-delt]');if(!b)return;const i=+b.dataset.delt,t=S.teachers[i];
-  if(delT!==t.n){delT=t.n;b.textContent='刪?';b.classList.add('danger');return}
-  S.teachers.splice(i,1);S.committees.forEach(c=>{c.ex=c.ex.filter(n=>n!==t.n);if(S.votes[c.id])delete S.votes[c.id][t.n]});S.declined=S.declined.filter(d=>d.t!==t.n);delT=null;changed()};
+  ask('刪除老師？',`「${t.n}」和他在各委員會的票數都會被刪除。`,'刪除').then(y=>{if(!y)return;
+  S.teachers.splice(i,1);S.committees.forEach(c=>{c.ex=c.ex.filter(n=>n!==t.n);if(S.votes[c.id])delete S.votes[c.id][t.n]});S.declined=S.declined.filter(d=>d.t!==t.n);changed()})};
 $('#addT').onclick=()=>{let k=1;while(S.teachers.some(t=>t.n==='新老師'+k))k++;S.teachers.push({n:'新老師'+k,camp:'交大',rank:'副教授',adm:false});changed();const ins=document.querySelectorAll('#tbody input[data-f=n]');ins[ins.length-1]?.select()};
 $('#bulkGo').onclick=()=>{let a=0,u=0;$('#bulk').value.split('\n').map(l=>l.trim().split(/[\s,，、]+/).filter(Boolean)).filter(p=>p.length).forEach(p=>{
   const n=p[0],camp=p.find(x=>CAMPS.includes(x)),rank=p.find(x=>RANKS.includes(x)),adm=p.some(x=>/行政/.test(x));
   let t=S.teachers.find(x=>x.n===n);if(!t){t={n,camp:'交大',rank:'副教授',adm:false};S.teachers.push(t);a++}else u++;
   if(camp)t.camp=camp;if(rank)t.rank=rank;t.adm=adm});$('#bmsg').textContent=`新增 ${a} 位，更新 ${u} 位`;$('#bulk').value='';changed()};
-$('#loadS').onclick=()=>{S=sample();cur=S.committees[0].id;undo=[];save();render();go('res')};
-let clrVArm=false;
-$('#clrV').onclick=e=>{if(!clrVArm){clrVArm=true;e.target.textContent='再按一次確認';return}
-  S.votes={};S.declined=[];S.lots={};undo=[];clrVArm=false;e.target.textContent='只清除票數';changed()};
-let clrArm=false;
-$('#clr').onclick=e=>{if(!clrArm){clrArm=true;e.target.textContent='再按一次確認清除';return}
-  S={v:2,max:3,sample:false,teachers:[],committees:[],votes:{},declined:[],lots:{}};undo=[];clrArm=false;e.target.textContent='清除全部';save();render()};
+$('#loadS').onclick=async()=>{if(!await ask('載入 115 年名單＋測試票數？','目前的名單、規則、票數都會被取代。','載入'))return;S=sample();cur=S.committees[0].id;undo=[];save();render();go('res')};
+$('#clrV').onclick=async()=>{if(!await ask('清除所有票數？','所有委員會的票數、抽籤和放棄紀錄都會清除。名單和規則會保留。','清除票數'))return;
+  S.votes={};S.declined=[];S.lots={};undo=[];changed()};
+$('#clr').onclick=async()=>{if(!await ask('清除全部資料？','名單、規則、票數全部清除，無法復原。','全部清除'))return;
+  S={v:2,max:3,sample:false,teachers:[],committees:[],votes:{},declined:[],lots:{}};undo=[];save();render()};
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+async function saveFile(filename,blob){
+  if(window.claude&&claude.use){const dl=await claude.use('downloads');if(!dl)throw{code:'unavailable'};return dl.save({filename,data:blob})}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return{status:'saved'}}
+$('#expX').onclick=async()=>{const m=$('#expMsg');m.textContent='準備中…';
+  try{await loadXLSX()}catch(e){m.textContent='無法載入匯出工具，請確認網路連線';return}
+  const{R,by,capN}=compute(),TS=S.teachers,X=XLSX.utils;
+  const d=new Date(),p2=n=>String(n).padStart(2,'0'),ds=`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,ts=`${ds} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  const st=(r,n)=>r.el.has(n)?(r.fill.has(n)?'當選（遞補）':r.lots.includes(n)?'當選（抽中）':r.guard.has(n)?'當選（保障名額）':'當選'):r.tie.has(n)?'待抽籤':r.dec.has(n)?'放棄':(w=>w&&w!=='full'?(w[0]==='讓'?'保障順延':w):'')(r.why[n]);
+  const s1=[['委員會','當然委員','當選委員','總數']];
+  R.forEach(r=>s1.push([r.c.name,r.c.ex.join('、'),[...r.el].join('、'),r.c.ex.length+r.el.size]));
+  const s2=[['委員會',...TS.map(t=>t.n)],['校區',...TS.map(t=>t.camp)],['職級',...TS.map(t=>t.rank)]];
+  R.forEach(r=>s2.push([r.c.name,...TS.map(t=>r.c.ex.includes(t.n)?'當然委員':!elig(r.c,t.n)?'不具資格':(r.v[t.n]||0))]));
+  const exBy={};S.committees.forEach(c=>c.ex.forEach(n=>(exBy[n]=exBy[n]||[]).push(c)));
+  const s4=[['老師','校區','職級','擔任委員會','當然委員','計入項數']];
+  TS.filter(t=>by[t.n]||exBy[t.n]).forEach(t=>s4.push([t.n,t.camp,t.rank,(by[t.n]||[]).map(c=>c.name+(c.cap?'':'（不計）')).join('、'),(exBy[t.n]||[]).map(c=>c.name).join('、'),capN[t.n]||0]));
+  const wb=X.book_new(),add=(rows,name,cols)=>{const ws=X.aoa_to_sheet(rows);ws['!cols']=cols.map(w=>({wch:w}));X.book_append_sheet(wb,ws,name)};
+  add(s1,'最終結果',[34,16,40,7]);add(s2,'得票數',[34,...TS.map(()=>9)]);add(s4,'依老師',[10,8,10,60,40,9]);
+  const blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  try{await saveFile(`委員會選舉結果_${ds}.xlsx`,blob);m.textContent='已匯出'}catch(e){m.textContent=e&&e.code==='declined'?'已取消':'這裡無法下載，請用 GitHub 上的網址開啟再匯出'}};
 document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const{R,by,capN}=compute();const k=b.dataset.copy;let txt;
   if(k==='c')txt=R.map(r=>`${r.c.name}：${[...r.c.ex.map(n=>n+'(當然)'),...r.el].join('、')||'—'}${r.tie.size?`；待抽籤：${[...r.tie].join('、')}`:''}`).join('\n');
   else{const exBy={};S.committees.forEach(c=>c.ex.forEach(n=>(exBy[n]=exBy[n]||[]).push(c)));
